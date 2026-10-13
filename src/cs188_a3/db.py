@@ -34,3 +34,10 @@ class Database:
                 (username,)
             ).fetchone()
             return row[0] if row is not None else None
+    def get_coords(self, username: str):
+        with self.conn, closing(self.conn.cursor()) as cursor:
+            row = cursor.execute(
+                "SELECT latitude, longitude FROM users WHERE username = ?",
+                (username,)
+            ).fetchone()
+            return row[0], row[1]

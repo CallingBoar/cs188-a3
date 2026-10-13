@@ -103,4 +103,8 @@ class Register(Resource):
 class Profile(Resource):
     @auth_required
     def get(self):
-        return jsonify({"message": f"Hello, {g.username}!"})
+        db = get_db()
+        latitude, longitude = db.get_coords(g.username)
+        print(latitude, longitude)
+        response_message = get_weather(latitude, longitude)
+        return jsonify(response_message)

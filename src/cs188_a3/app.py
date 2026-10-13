@@ -6,9 +6,15 @@ from flask_bcrypt import Bcrypt
 from flask_restful import Api, Resource, reqparse
 from flask_talisman import Talisman
 
+from cs188_a3.db import Database
+from cs188_a3.open_meteo import get_weather
+
+
 def init_api(app: Flask) -> None:
     api = Api(app)
     api.add_resource(Hello, '/')
+    api.add_resource(Register, '/register')
+    api.add_resource(Profile, '/profile')
 
 def create_app() -> Flask:
     """Create and configure the Flask app."""
@@ -26,7 +32,75 @@ def create_app() -> Flask:
 def run_app(debug: bool = True) -> None:
     create_app().run(debug=debug)
 
+def get_db() -> Database:
+    if "db" not in g:
+        g.db = Database()
+    return g.db
+
+def auth_required(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        auth = request.authorization
+        if auth is None:
+            return {"message": "Authentication required"}, 401
+        
+        db = get_db()
+        hashed_pwd = db.get_password(auth.username)
+        valid = hashed_pwd is not None and Bcrypt().check_password_hash(
+            hashed_pwd, auth.password
+        )
+        if not valid:
+            return {"message": "Invalid credentials"}, 401
+        
+        g.username = auth.username
+        return func(*args, **kwargs)
+    return wrapper
+
 class Hello(Resource):
 # Get is a special method for a resource.
     def get(self):
-        return jsonify({"message": "Hello World!"})
+        response_message = get_weather(41.600664264, -93.651330728) # coordinates of drake university
+        return jsonify(response_message)
+
+class Register(Resource):
+    def put(self):
+        parser = reqparse.RequestParser()
+        parser.add_argument(
+            "user_name", type=str, required=True,
+            help="Username cannot be blank",
+        )
+        parser.add_argument(
+            "pass_word", type=str, required=True,
+            help="Password cannot be blank",
+        )
+        parser.add_argument(
+            "latitude", type=str, required=True,
+            help="Latitude cannot be blank",
+        )
+        parser.add_argument(
+            "longitude", type=str, required=True,
+            help="Longitude cannot be blank",
+        )
+        args = parser.parse_args()
+        username = args['user_name']
+        password = args['pass_word']
+        latitude = args['latitude']
+        longitude = args['longitude']
+        # Hash the password before storing it
+        hashed_pwd = Bcrypt().generate_password_hash(password).decode(
+            'utf-8'
+        )
+        db = get_db()
+        if db.add_user(username, hashed_pwd, latitude, longitude):
+            response = jsonify(
+                {"message": f"User {username} registered successfully"}
+            )
+            response.status_code = 201
+            return response
+        else:
+            return {"message": f"User {username} already exists"}, 409
+
+class Profile(Resource):
+    @auth_required
+    def get(self):
+        return jsonify({"message": f"Hello, {g.username}!"})

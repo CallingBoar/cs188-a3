@@ -83,6 +83,7 @@ class Register(Resource):
             help="Longitude cannot be blank",
         )
         args = parser.parse_args()
+
         username = args['user_name']
         password = args['pass_word']
         latitude = args['latitude']
@@ -106,7 +107,6 @@ class Profile(Resource):
     def get(self):
         db = get_db()
         latitude, longitude = db.get_coords(g.username)
-        print(latitude, longitude)
         response_message = get_weather(latitude, longitude)
         return jsonify(response_message)
 
@@ -151,7 +151,9 @@ class Update(Resource):
 class Delete(Resource):
     @auth_required
     def delete(self):
-        pass
+        db = get_db()
+        db.delete_user(g.username)
+        return {"message": f"User {g.username} successfully deleted"}
 
 # do you want all methods to be on the same path?
 # what response code should successful deletion, successful update and invalid inputs provide?

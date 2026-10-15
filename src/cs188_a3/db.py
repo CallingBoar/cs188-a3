@@ -47,3 +47,9 @@ class Database:
                 "UPDATE users SET latitude = ?, longitude = ? WHERE username = ?",
                 (latitude, longitude, username)
             )
+    def delete_user(self, username: str) -> None:
+        with self.conn, closing(self.conn.cursor()) as cursor:
+                    cursor.execute(
+                        "DELETE FROM WHERE username = ?",
+                        (username,)
+                    )

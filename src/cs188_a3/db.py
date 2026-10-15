@@ -41,3 +41,9 @@ class Database:
                 (username,)
             ).fetchone()
             return row[0], row[1]
+    def update_location(self, username: str, latitude: str, longitude: str) -> None:
+        with self.conn, closing(self.conn.cursor()) as cursor:
+            cursor.execute(
+                "UPDATE users SET latitude = ?, longitude = ? WHERE username = ?",
+                (latitude, longitude, username)
+            )

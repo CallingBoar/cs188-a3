@@ -15,6 +15,7 @@ def init_api(app: Flask) -> None:
     api.add_resource(Hello, '/')
     api.add_resource(Register, '/register')
     api.add_resource(Profile, '/profile')
+    api.add_resource(Update, '/update')
 
 def create_app() -> Flask:
     """Create and configure the Flask app."""
@@ -63,7 +64,7 @@ class Hello(Resource):
         return jsonify(response_message)
 
 class Register(Resource):
-    def put(self):
+    def post(self):
         parser = reqparse.RequestParser()
         parser.add_argument(
             "user_name", type=str, required=True,
@@ -108,3 +109,52 @@ class Profile(Resource):
         print(latitude, longitude)
         response_message = get_weather(latitude, longitude)
         return jsonify(response_message)
+
+class Update(Resource):
+    @auth_required
+    def patch(self):
+        parser = reqparse.RequestParser()
+        parser.add_argument(
+            "latitude", type=str, required=True,
+            help="Latitude cannot be blank",
+        )
+        parser.add_argument(
+            "longitude", type=str, required=True,
+            help="Longitude cannot be blank",
+        )
+        args = parser.parse_args()
+        latitude = args['latitude']
+        longitude = args['longitude']
+
+        try:
+            float(latitude)
+        except:
+            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+        try:
+            float(longitude)
+        except:
+            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+
+        if int(latitude) > 90 or int(latitude) < -90:
+            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+        if int(longitude) > 180 or int(longitude) < -180:
+            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+        
+        db = get_db()
+        db.update_location(g.username, latitude, longitude)
+        response = jsonify(
+            {"message": f"User {g.username}'s location successfully updated to {latitude}, {longitude}"}
+        )
+        response.status_code = 201
+        return response
+
+class Delete(Resource):
+    @auth_required
+    def delete(self):
+        pass
+
+# do you want all methods to be on the same path?
+# what response code should successful deletion, successful update and invalid inputs provide?
+# why error on line 49?
+# in db.py, how to use types after function defs?
+# why is jsonify not always used?

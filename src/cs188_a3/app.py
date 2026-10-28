@@ -14,7 +14,7 @@ def init_api(app: Flask) -> None:
     api = Api(app)
     api.add_resource(Hello, '/')
     api.add_resource(Register, '/register')
-    api.add_resource(Profile, '/profile')
+    api.add_resource(Profile, '/profile/<int:location_id>')
     api.add_resource(Update, '/update')
 
 def create_app() -> Flask:
@@ -46,6 +46,8 @@ def auth_required(func):
             return {"message": "Authentication required"}, 401
         
         db = get_db()
+        if auth.username is None:
+            return {"message": "Missing username for Authentication"}, 401
         hashed_pwd = db.get_password(auth.username)
         valid = hashed_pwd is not None and Bcrypt().check_password_hash(
             hashed_pwd, auth.password
@@ -74,28 +76,19 @@ class Register(Resource):
             "pass_word", type=str, required=True,
             help="Password cannot be blank",
         )
-        parser.add_argument(
-            "latitude", type=str, required=True,
-            help="Latitude cannot be blank",
-        )
-        parser.add_argument(
-            "longitude", type=str, required=True,
-            help="Longitude cannot be blank",
-        )
         args = parser.parse_args()
 
         username = args['user_name']
         password = args['pass_word']
-        latitude = args['latitude']
-        longitude = args['longitude']
         # Hash the password before storing it
         hashed_pwd = Bcrypt().generate_password_hash(password).decode(
             'utf-8'
         )
         db = get_db()
-        if db.add_user(username, hashed_pwd, latitude, longitude):
+        user_id = db.add_user(username, hashed_pwd)
+        if user_id:
             response = jsonify(
-                {"message": f"User {username} registered successfully"}
+                {"message": f"User {username} registered successfully! Your user id is {user_id}"}
             )
             response.status_code = 201
             return response
@@ -104,9 +97,9 @@ class Register(Resource):
 
 class Profile(Resource):
     @auth_required
-    def get(self):
+    def get(self, location_id):
         db = get_db()
-        latitude, longitude = db.get_coords(g.username)
+        latitude, longitude = db.get_coords(g.username, location_id)
         response_message = get_weather(latitude, longitude)
         return jsonify(response_message)
 

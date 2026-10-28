@@ -54,16 +54,6 @@ class Database:
                 "DELETE FROM Users WHERE username = ?",
                 (username,)
             )
-    def add_location(self, latitude: str, longitude: str):
-        try:
-            with self.conn, closing(self.conn.cursor()) as cursor:
-                cursor.execute(
-                    "INSERT INTO Locations (latitude, longitude) VALUES ?, ?)",
-                    (latitude, longitude)
-                )
-            return True
-        except sqlite3.IntegrityError:
-            return False
     def get_coords(self, username: str, location_id: int):
         with self.conn, closing(self.conn.cursor()) as cursor:
             row = cursor.execute(
@@ -76,4 +66,10 @@ class Database:
             cursor.execute(
                 "UPDATE Locations SET latitude = ?, longitude = ? WHERE location_id = ?",
                 (latitude, longitude, location_id)
+            )
+    def add_location(self, username: str, latitude: float, longitude: float):
+        with self.conn, closing(self.conn.cursor()) as cursor:
+            cursor.execute(
+                "INSERT INTO Locations (latitude, longitude, user_id) VALUES (?, ?, (SELECT user_id FROM Users WHERE username = ?))",
+                (latitude, longitude, username)
             )

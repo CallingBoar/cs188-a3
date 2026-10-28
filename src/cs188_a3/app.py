@@ -134,7 +134,7 @@ class Update(Resource):
             return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
         
         db = get_db()
-        db.update_location(g.username, latitude, longitude)
+        db.add_location(g.username, latitude, longitude)
         response = jsonify(
             {"message": f"User {g.username}'s location successfully updated to {latitude}, {longitude}"}
         )

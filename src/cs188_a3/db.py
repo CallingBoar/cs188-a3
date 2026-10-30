@@ -61,6 +61,13 @@ class Database:
                 (location_id, username)
             ).fetchone()
             return row[0], row[1]
+    def get_coords_all(self, username: str):
+        with self.conn, closing(self.conn.cursor()) as cursor:
+            row = cursor.execute(
+                "SELECT latitude, longitude FROM Locations WHERE user_id = (SELECT user_id FROM Users WHERE username = ?)",
+                (username,)
+            ).fetchall()
+            return row
     def update_location(self, location_id: str, latitude: str, longitude: str) -> None:
         with self.conn, closing(self.conn.cursor()) as cursor:
             cursor.execute(

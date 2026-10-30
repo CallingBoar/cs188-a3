@@ -13,9 +13,11 @@ from cs188_a3.open_meteo import get_weather
 def init_api(app: Flask) -> None:
     api = Api(app)
     api.add_resource(Hello, '/')
-    api.add_resource(Register, '/register')
-    api.add_resource(Profile, '/profile/<int:location_id>')
-    api.add_resource(Update, '/update')
+    # api.add_resource(Register, '/register')
+    # api.add_resource(Profile, '/profile/<int:location_id>')
+    # api.add_resource(Update, '/update')
+    api.add_resource(Locations, '/locations/<int:location_id>')
+    api.add_resource(All_Locations, '/all_locations')
 
 def create_app() -> Flask:
     """Create and configure the Flask app."""
@@ -59,13 +61,8 @@ def auth_required(func):
         return func(*args, **kwargs)
     return wrapper
 
-class Hello(Resource):
-# Get is a special method for a resource.
-    def get(self):
-        response_message = get_weather(41.600664264, -93.651330728) # coordinates of drake university
-        return jsonify(response_message)
-
-class Register(Resource):
+class Locations(Resource):
+    @auth_required
     def post(self):
         parser = reqparse.RequestParser()
         parser.add_argument(
@@ -95,7 +92,6 @@ class Register(Resource):
         else:
             return {"message": f"User {username} already exists"}, 409
 
-class Profile(Resource):
     @auth_required
     def get(self, location_id):
         db = get_db()
@@ -103,7 +99,6 @@ class Profile(Resource):
         response_message = get_weather(latitude, longitude)
         return jsonify(response_message)
 
-class Update(Resource):
     @auth_required
     def patch(self):
         parser = reqparse.RequestParser()
@@ -141,12 +136,111 @@ class Update(Resource):
         response.status_code = 201
         return response
 
-class Delete(Resource):
     @auth_required
     def delete(self):
         db = get_db()
         db.delete_user(g.username)
         return {"message": f"User {g.username} successfully deleted"}
+
+class All_Locations(Resource):
+    @auth_required
+    def get(self):
+        db = get_db()
+        row = db.get_coords_all(g.username)
+        response_message = []
+        for i in row:
+            latitude, longitude = i[0], i[1]
+            response_message.append(get_weather(latitude, longitude))
+        return jsonify(response_message)
+
+class Hello(Resource):
+# Get is a special method for a resource.
+    def get(self):
+        response_message = get_weather(41.600664264, -93.651330728) # coordinates of drake university
+        return jsonify(response_message)
+
+# class Register(Resource):
+#     def post(self):
+#         parser = reqparse.RequestParser()
+#         parser.add_argument(
+#             "user_name", type=str, required=True,
+#             help="Username cannot be blank",
+#         )
+#         parser.add_argument(
+#             "pass_word", type=str, required=True,
+#             help="Password cannot be blank",
+#         )
+#         args = parser.parse_args()
+
+#         username = args['user_name']
+#         password = args['pass_word']
+#         # Hash the password before storing it
+#         hashed_pwd = Bcrypt().generate_password_hash(password).decode(
+#             'utf-8'
+#         )
+#         db = get_db()
+#         user_id = db.add_user(username, hashed_pwd)
+#         if user_id:
+#             response = jsonify(
+#                 {"message": f"User {username} registered successfully! Your user id is {user_id}"}
+#             )
+#             response.status_code = 201
+#             return response
+#         else:
+#             return {"message": f"User {username} already exists"}, 409
+
+# class Profile(Resource):
+#     @auth_required
+#     def get(self, location_id):
+#         db = get_db()
+#         latitude, longitude = db.get_coords(g.username, location_id)
+#         response_message = get_weather(latitude, longitude)
+#         return jsonify(response_message)
+
+# class Update(Resource):
+#     @auth_required
+#     def patch(self):
+#         parser = reqparse.RequestParser()
+#         parser.add_argument(
+#             "latitude", type=str, required=True,
+#             help="Latitude cannot be blank",
+#         )
+#         parser.add_argument(
+#             "longitude", type=str, required=True,
+#             help="Longitude cannot be blank",
+#         )
+#         args = parser.parse_args()
+#         latitude = args['latitude']
+#         longitude = args['longitude']
+
+#         try:
+#             float(latitude)
+#         except:
+#             return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+#         try:
+#             float(longitude)
+#         except:
+#             return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+
+#         if int(latitude) > 90 or int(latitude) < -90:
+#             return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+#         if int(longitude) > 180 or int(longitude) < -180:
+#             return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+        
+#         db = get_db()
+#         db.add_location(g.username, latitude, longitude)
+#         response = jsonify(
+#             {"message": f"User {g.username}'s location successfully updated to {latitude}, {longitude}"}
+#         )
+#         response.status_code = 201
+#         return response
+
+# class Delete(Resource):
+#     @auth_required
+#     def delete(self):
+#         db = get_db()
+#         db.delete_user(g.username)
+#         return {"message": f"User {g.username} successfully deleted"}
 
 # do you want all methods to be on the same path?
 # what response code should successful deletion, successful update and invalid inputs provide?

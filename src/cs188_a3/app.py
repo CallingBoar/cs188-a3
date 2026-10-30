@@ -13,11 +13,9 @@ from cs188_a3.open_meteo import get_weather
 def init_api(app: Flask) -> None:
     api = Api(app)
     api.add_resource(Hello, '/')
-    # api.add_resource(Register, '/register')
-    # api.add_resource(Profile, '/profile/<int:location_id>')
-    # api.add_resource(Update, '/update')
     api.add_resource(Locations, '/locations/<int:location_id>')
     api.add_resource(All_Locations, '/all_locations')
+    api.add_resource(Profile, '/profile')
 
 def create_app() -> Flask:
     """Create and configure the Flask app."""
@@ -61,8 +59,9 @@ def auth_required(func):
         return func(*args, **kwargs)
     return wrapper
 
-class Locations(Resource):
-    @auth_required
+
+
+class Profile(Resource):
     def post(self):
         parser = reqparse.RequestParser()
         parser.add_argument(
@@ -91,16 +90,18 @@ class Locations(Resource):
             return response
         else:
             return {"message": f"User {username} already exists"}, 409
-
+        
     @auth_required
-    def get(self, location_id):
+    def delete(self):
         db = get_db()
-        latitude, longitude = db.get_coords(g.username, location_id)
-        response_message = get_weather(latitude, longitude)
-        return jsonify(response_message)
+        db.delete_user(g.username)
+        return {"message": f"User {g.username} successfully deleted"}
 
+
+
+class Locations(Resource):
     @auth_required
-    def patch(self):
+    def put(self):
         parser = reqparse.RequestParser()
         parser.add_argument(
             "latitude", type=str, required=True,
@@ -137,10 +138,51 @@ class Locations(Resource):
         return response
 
     @auth_required
-    def delete(self):
+    def get(self, location_id):
         db = get_db()
-        db.delete_user(g.username)
-        return {"message": f"User {g.username} successfully deleted"}
+        latitude, longitude = db.get_coords(g.username, location_id)
+        response_message = get_weather(latitude, longitude)
+        return jsonify(response_message)
+
+    @auth_required
+    def patch(self, location_id):
+        parser = reqparse.RequestParser()
+        parser.add_argument(
+            "latitude", type=str, required=True,
+            help="Latitude cannot be blank",
+        )
+        parser.add_argument(
+            "longitude", type=str, required=True,
+            help="Longitude cannot be blank",
+        )
+        args = parser.parse_args()
+        latitude = args['latitude']
+        longitude = args['longitude']
+
+        try:
+            float(latitude)
+        except:
+            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+        try:
+            float(longitude)
+        except:
+            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+
+        if int(latitude) > 90 or int(latitude) < -90:
+            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+        if int(longitude) > 180 or int(longitude) < -180:
+            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+
+        db = get_db()
+        db.update_location(location_id, latitude, longitude)
+
+        response = jsonify(
+            {"message": f"User {g.username}'s location with id {location_id} successfully updated to {latitude}, {longitude}"}
+        )
+        response.status_code = 201
+        return response
+
+
 
 class All_Locations(Resource):
     @auth_required
@@ -152,6 +194,8 @@ class All_Locations(Resource):
             latitude, longitude = i[0], i[1]
             response_message.append(get_weather(latitude, longitude))
         return jsonify(response_message)
+
+
 
 class Hello(Resource):
 # Get is a special method for a resource.

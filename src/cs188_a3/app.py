@@ -43,17 +43,23 @@ def auth_required(func):
     def wrapper(*args, **kwargs):
         auth = request.authorization
         if auth is None:
-            return {"message": "Authentication required"}, 401
+            response = jsonify({"message": "Authentication required"})
+            response.status_code = 401
+            return response
         
         db = get_db()
         if auth.username is None:
-            return {"message": "Missing username for Authentication"}, 401
+            response = jsonify({"message": "Missing username for Authentication"})
+            response.status_code = 401
+            return response
         hashed_pwd = db.get_password(auth.username)
         valid = hashed_pwd is not None and Bcrypt().check_password_hash(
             hashed_pwd, auth.password
         )
         if not valid:
-            return {"message": "Invalid credentials"}, 401
+            response = jsonify({"message": "Invalid credentials"})
+            response.status_code = 401
+            return response
         
         g.username = auth.username
         return func(*args, **kwargs)
@@ -83,19 +89,21 @@ class Profile(Resource):
         db = get_db()
         user_id = db.add_user(username, hashed_pwd)
         if user_id:
-            response = jsonify(
-                {"message": f"User {username} registered successfully! Your user id is {user_id}"}
-            )
+            response = jsonify({"message": f"User {username} registered successfully! Your user id is {user_id}"})
             response.status_code = 201
             return response
         else:
-            return {"message": f"User {username} already exists"}, 409
+            response = jsonify({"message": f"User {username} already exists"})
+            response.status_code = 409
+            return response
         
     @auth_required
     def delete(self):
         db = get_db()
         db.delete_user(g.username)
-        return {"message": f"User {g.username} successfully deleted"}
+        response = jsonify({"message": f"User {g.username} successfully deleted"})
+        response.status_code = 200
+        return response
 
 
 
@@ -118,16 +126,26 @@ class Locations(Resource):
         try:
             float(latitude)
         except:
-            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
+            response.status_code = 400
+            return response
+        
         try:
             float(longitude)
         except:
-            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
-
+            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
+            response.status_code = 400
+            return response
+        
         if int(latitude) > 90 or int(latitude) < -90:
-            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
+            response.status_code = 400
+            return response
+        
         if int(longitude) > 180 or int(longitude) < -180:
-            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
+            response.status_code = 400
+            return response
         
         db = get_db()
         db.add_location(g.username, latitude, longitude)
@@ -141,8 +159,9 @@ class Locations(Resource):
     def get(self, location_id):
         db = get_db()
         latitude, longitude = db.get_coords(g.username, location_id)
-        response_message = get_weather(latitude, longitude)
-        return jsonify(response_message)
+        response = jsonify(get_weather(latitude, longitude))
+        response.status_code = 200
+        return response
 
     @auth_required
     def patch(self, location_id):
@@ -162,24 +181,32 @@ class Locations(Resource):
         try:
             float(latitude)
         except:
-            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
+            response.status_code = 400
+            return response
+        
         try:
             float(longitude)
         except:
-            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
-
+            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
+            response.status_code = 400
+            return response
+        
         if int(latitude) > 90 or int(latitude) < -90:
-            return {"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"}
+            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
+            response.status_code = 400
+            return response
+        
         if int(longitude) > 180 or int(longitude) < -180:
-            return {"message": f"Invalid value for longitude. Expected a float in range between -180 and 180, but was given {longitude}"}
+            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
+            response.status_code = 400
+            return response
 
         db = get_db()
         db.update_location(location_id, latitude, longitude)
 
-        response = jsonify(
-            {"message": f"User {g.username}'s location with id {location_id} successfully updated to {latitude}, {longitude}"}
-        )
-        response.status_code = 201
+        response = jsonify({"message": f"User {g.username}'s location with id {location_id} successfully updated to {latitude}, {longitude}"})
+        response.status_code = 200
         return response
 
 
@@ -193,15 +220,18 @@ class All_Locations(Resource):
         for i in row:
             latitude, longitude = i[0], i[1]
             response_message.append(get_weather(latitude, longitude))
-        return jsonify(response_message)
+        response = jsonify(response_message)
+        response.status_code = 200
+        return response
 
 
 
 class Hello(Resource):
 # Get is a special method for a resource.
     def get(self):
-        response_message = get_weather(41.600664264, -93.651330728) # coordinates of drake university
-        return jsonify(response_message)
+        response = jsonify(get_weather(41.600664264, -93.651330728)) # coordinates of drake university
+        response.status_code = 200
+        return response
 
 # class Register(Resource):
 #     def post(self):

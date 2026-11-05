@@ -125,14 +125,14 @@ class Locations(Resource):
 
         try:
             float(latitude)
-        except:
+        except ValueError:
             response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
             response.status_code = 400
             return response
         
         try:
             float(longitude)
-        except:
+        except ValueError:
             response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
             response.status_code = 400
             return response

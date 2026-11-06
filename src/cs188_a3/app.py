@@ -116,15 +116,19 @@ class Locations(Resource):
     @auth_required
     def get(self, location_id):
         db = get_db()
-        latitude, longitude = db.get_coords(g.username, location_id)
-        if latitude == "404 error":
+        ownership = db.check_ownership(location_id, g.username)
+
+        if ownership == None:
             response = jsonify({"message": f"Location ID {location_id} does not exist"})
             response.status_code = 404
             return response
-        if latitude == "403 error":
+    
+        if ownership == False:
             response = jsonify({"message": f"You are not authorized to access location with ID {location_id}"})
             response.status_code = 403
             return response
+        
+        latitude, longitude = db.get_coords(g.username, location_id)
         response = jsonify(get_weather(latitude, longitude))
         response.status_code = 200
         return response
@@ -169,11 +173,26 @@ class Locations(Resource):
             return response
 
         db = get_db()
-        db.update_location(location_id, latitude, longitude)
 
+        ownership = db.check_ownership(location_id, g.username)
+
+        if ownership == None:
+            response = jsonify({"message": f"Location ID {location_id} does not exist"})
+            response.status_code = 404
+            return response
+    
+        if ownership == False:
+            response = jsonify({"message": f"You are not authorized to access location with ID {location_id}"})
+            response.status_code = 403
+            return response
+        
+        db.update_location(location_id, latitude, longitude, g.username)
         response = jsonify({"message": f"User {g.username}'s location with id {location_id} successfully updated to {latitude}, {longitude}"})
         response.status_code = 200
         return response
+
+    def delete(self, location_id):
+        pass
 
 
 

@@ -9,6 +9,7 @@ class Database:
         self.conn = connect()
         self.create_users_table()
         self.create_locations_table()
+
     def create_users_table(self):
         with self.conn:
             self.conn.execute("""CREATE TABLE IF NOT EXISTS Users (
@@ -16,6 +17,7 @@ class Database:
                 username TEXT NOT NULL UNIQUE,
                 password TEXT NOT NULL
             )""")
+
     def create_locations_table(self):
         with self.conn:
             self.conn.execute("""CREATE TABLE IF NOT EXISTS Locations (
@@ -27,6 +29,7 @@ class Database:
                 FOREIGN KEY (user_id)
                 REFERENCES Users(user_id)
             )""")
+
     def add_user(self, username: str, hashed_pwd: str) -> str | bool:
         try:
             with self.conn, closing(self.conn.cursor()) as cursor:
@@ -41,6 +44,7 @@ class Database:
             return row[0] 
         except sqlite3.IntegrityError:
             return False
+        
     def get_password(self, username: str) -> str | None:
         with self.conn, closing(self.conn.cursor()) as cursor:
             row = cursor.execute(
@@ -48,27 +52,22 @@ class Database:
                 (username,)
             ).fetchone()
             return row[0] if row is not None else None
+        
     def delete_user(self, username: str) -> None:
         with self.conn, closing(self.conn.cursor()) as cursor:
             cursor.execute(
                 "DELETE FROM Users WHERE username = ?",
                 (username,)
             )
+
     def get_coords(self, username: str, location_id: int):
         with self.conn, closing(self.conn.cursor()) as cursor:
             row = cursor.execute(
                 "SELECT latitude, longitude FROM Locations WHERE location_id = ? AND user_id = (SELECT user_id FROM Users WHERE username = ?)",
                 (location_id, username)
             ).fetchone()
-            if row != None:
-                return row[0], row[1]
-            row = cursor.execute(
-                            "SELECT latitude, longitude FROM Locations WHERE location_id = ?",
-                            (location_id,)
-                        ).fetchone()
-            if row == None:
-                return "404 error", None
-            return "403 error", None
+            return row[0], row[1]
+        
     def get_coords_all(self, username: str):
         with self.conn, closing(self.conn.cursor()) as cursor:
             row = cursor.execute(
@@ -76,15 +75,33 @@ class Database:
                 (username,)
             ).fetchall()
             return row
-    def update_location(self, location_id: str, latitude: str, longitude: str) -> None:
+        
+    def update_location(self, location_id: str, latitude: str, longitude: str, username: str) -> None:
         with self.conn, closing(self.conn.cursor()) as cursor:
             cursor.execute(
                 "UPDATE Locations SET latitude = ?, longitude = ? WHERE location_id = ?",
                 (latitude, longitude, location_id)
             )
+
     def add_location(self, username: str, latitude: float, longitude: float):
         with self.conn, closing(self.conn.cursor()) as cursor:
             cursor.execute(
                 "INSERT INTO Locations (latitude, longitude, user_id) VALUES (?, ?, (SELECT user_id FROM Users WHERE username = ?))",
                 (latitude, longitude, username)
             )
+
+    def check_ownership(self, location_id: str, username: str) -> bool | None:
+        with self.conn, closing(self.conn.cursor()) as cursor:
+            row = cursor.execute(
+                    "SELECT latitude, longitude FROM Locations WHERE location_id = ?",
+                    (location_id,)
+                ).fetchone()
+            if row == None:
+                return None
+            row = cursor.execute(
+                    "SELECT latitude, longitude FROM Locations WHERE location_id = ? AND  user_id = (SELECT user_id FROM Users WHERE username = ?)",
+                    (location_id, username)
+                ).fetchone()
+            if row == None:
+                return False
+            return True

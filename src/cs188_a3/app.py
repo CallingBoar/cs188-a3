@@ -6,9 +6,12 @@ from flask_bcrypt import Bcrypt
 from flask_restful import Api, Resource, reqparse
 from flask_talisman import Talisman
 
+from cs188_a3._constants import PROJECT_ROOT
 from cs188_a3.db import Database
 from cs188_a3.open_meteo import get_weather
 
+_KEYFILE_PATH = os.path.join(PROJECT_ROOT, "MyKey.pem")
+_CERTIFICATE_PATH = os.path.join(PROJECT_ROOT, "MyCertificate.crt")
 
 def init_api(app: Flask) -> None:
     api = Api(app)
@@ -20,7 +23,7 @@ def init_api(app: Flask) -> None:
 def create_app() -> Flask:
     """Create and configure the Flask app."""
     app = Flask(__name__)
-    app.config["PREFERRED_URL_SCHEME"] = "http"
+    app.config["PREFERRED_URL_SCHEME"] = "https"
     Talisman(app, force_https=True)
     init_api(app)
     @app.teardown_appcontext # closes connections to database when returning from a resource
@@ -30,8 +33,10 @@ def create_app() -> Flask:
             db.conn.close()
     return app
 
-def run_app(debug: bool = True) -> None:
-    create_app().run(debug=debug)
+def run_app(debug: bool = True, with_ssl: bool = True) -> None:
+    ssl_context = (_CERTIFICATE_PATH, _KEYFILE_PATH) if with_ssl else None
+    create_app().run(debug=debug, ssl_context=ssl_context)
+
 
 def get_db() -> Database:
     if "db" not in g:
@@ -109,6 +114,71 @@ class Profile(Resource):
 
 class Locations(Resource):
     @auth_required
+    def get(self, location_id):
+        db = get_db()
+        latitude, longitude = db.get_coords(g.username, location_id)
+        if latitude == "404 error":
+            response = jsonify({"message": f"Location ID {location_id} does not exist"})
+            response.status_code = 404
+            return response
+        if latitude == "403 error":
+            response = jsonify({"message": f"You are not authorized to access location with ID {location_id}"})
+            response.status_code = 403
+            return response
+        response = jsonify(get_weather(latitude, longitude))
+        response.status_code = 200
+        return response
+
+    @auth_required
+    def patch(self, location_id):
+        parser = reqparse.RequestParser()
+        parser.add_argument(
+            "latitude", type=str, required=True,
+            help="Latitude cannot be blank",
+        )
+        parser.add_argument(
+            "longitude", type=str, required=True,
+            help="Longitude cannot be blank",
+        )
+        args = parser.parse_args()
+        latitude = args['latitude']
+        longitude = args['longitude']
+
+        try:
+            float(latitude)
+        except ValueError:
+            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
+            response.status_code = 400
+            return response
+        
+        try:
+            float(longitude)
+        except ValueError:
+            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
+            response.status_code = 400
+            return response
+        
+        if int(latitude) > 90 or int(latitude) < -90:
+            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
+            response.status_code = 400
+            return response
+        
+        if int(longitude) > 180 or int(longitude) < -180:
+            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
+            response.status_code = 400
+            return response
+
+        db = get_db()
+        db.update_location(location_id, latitude, longitude)
+
+        response = jsonify({"message": f"User {g.username}'s location with id {location_id} successfully updated to {latitude}, {longitude}"})
+        response.status_code = 200
+        return response
+
+
+
+class All_Locations(Resource):
+    @auth_required
     def put(self):
         parser = reqparse.RequestParser()
         parser.add_argument(
@@ -137,12 +207,12 @@ class Locations(Resource):
             response.status_code = 400
             return response
         
-        if int(latitude) > 90 or int(latitude) < -90:
+        if float(latitude) > 90 or float(latitude) < -90:
             response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
             response.status_code = 400
             return response
         
-        if int(longitude) > 180 or int(longitude) < -180:
+        if float(longitude) > 180 or float(longitude) < -180:
             response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
             response.status_code = 400
             return response
@@ -150,68 +220,12 @@ class Locations(Resource):
         db = get_db()
         db.add_location(g.username, latitude, longitude)
         response = jsonify(
-            {"message": f"User {g.username}'s location successfully updated to {latitude}, {longitude}"}
+            {"message": f"User {g.username} successfully added location at {latitude}, {longitude}"}
         )
         response.status_code = 201
         return response
 
-    @auth_required
-    def get(self, location_id):
-        db = get_db()
-        latitude, longitude = db.get_coords(g.username, location_id)
-        response = jsonify(get_weather(latitude, longitude))
-        response.status_code = 200
-        return response
 
-    @auth_required
-    def patch(self, location_id):
-        parser = reqparse.RequestParser()
-        parser.add_argument(
-            "latitude", type=str, required=True,
-            help="Latitude cannot be blank",
-        )
-        parser.add_argument(
-            "longitude", type=str, required=True,
-            help="Longitude cannot be blank",
-        )
-        args = parser.parse_args()
-        latitude = args['latitude']
-        longitude = args['longitude']
-
-        try:
-            float(latitude)
-        except:
-            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
-            response.status_code = 400
-            return response
-        
-        try:
-            float(longitude)
-        except:
-            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
-            response.status_code = 400
-            return response
-        
-        if int(latitude) > 90 or int(latitude) < -90:
-            response = jsonify({"message": f"Invalid value for latitude. Expected a float in range between -90 and 90, but was given {latitude}"})
-            response.status_code = 400
-            return response
-        
-        if int(longitude) > 180 or int(longitude) < -180:
-            response = jsonify({"message": f"Invalid value for longitude. Expected a float in range between -90 and 90, but was given {longitude}"})
-            response.status_code = 400
-            return response
-
-        db = get_db()
-        db.update_location(location_id, latitude, longitude)
-
-        response = jsonify({"message": f"User {g.username}'s location with id {location_id} successfully updated to {latitude}, {longitude}"})
-        response.status_code = 200
-        return response
-
-
-
-class All_Locations(Resource):
     @auth_required
     def get(self):
         db = get_db()

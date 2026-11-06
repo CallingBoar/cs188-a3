@@ -60,7 +60,15 @@ class Database:
                 "SELECT latitude, longitude FROM Locations WHERE location_id = ? AND user_id = (SELECT user_id FROM Users WHERE username = ?)",
                 (location_id, username)
             ).fetchone()
-            return row[0], row[1]
+            if row != None:
+                return row[0], row[1]
+            row = cursor.execute(
+                            "SELECT latitude, longitude FROM Locations WHERE location_id = ?",
+                            (location_id,)
+                        ).fetchone()
+            if row == None:
+                return "404 error", None
+            return "403 error", None
     def get_coords_all(self, username: str):
         with self.conn, closing(self.conn.cursor()) as cursor:
             row = cursor.execute(

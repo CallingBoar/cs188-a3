@@ -17,8 +17,8 @@ def get_weather(latitude, longitude):
     url = "https://api.open-meteo.com/v1/forecast"
 
     params = {
-        "latitude": latitude,
-        "longitude": longitude,
+        "latitude": float(latitude),
+        "longitude": float(longitude),
         "current": ["temperature_2m", "precipitation", "wind_speed_10m"]
     }
     responses = openmeteo.weather_api(url, params = params)

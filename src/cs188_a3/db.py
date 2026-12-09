@@ -2,11 +2,9 @@ import sqlite3
 from contextlib import closing
 
 
-def connect():
-    return sqlite3.connect("activity_3.db")
 class Database:
-    def __init__(self):
-        self.conn = connect()
+    def __init__(self, db_path = "activity_3.db"):
+        self.conn = sqlite3.connect(db_path)
         self.create_users_table()
         self.create_locations_table()
 
@@ -88,6 +86,18 @@ class Database:
             cursor.execute(
                 "INSERT INTO Locations (latitude, longitude, user_id) VALUES (?, ?, (SELECT user_id FROM Users WHERE username = ?))",
                 (latitude, longitude, username)
+            )
+            row = cursor.execute(
+                "SELECT location_id FROM Locations WHERE latitude = ? AND longitude = ? AND user_id = (SELECT user_id FROM Users WHERE username = ?)",
+                (latitude, longitude, username)
+            ).fetchone()
+            return row[0]
+
+    def delete_location(self, location_id:str) -> None:
+        with self.conn, closing(self.conn.cursor()) as cursor:
+            cursor.execute(
+                "DELETE FROM Locations WHERE location_id = ?",
+                (location_id,)
             )
 
     def check_ownership(self, location_id: str, username: str) -> bool | None:
